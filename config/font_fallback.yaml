@@ -1,0 +1,158 @@
+# ======================================================================
+# 字体回退映射表
+#
+# 背景：简历使用的字体可能在目标计算机上未安装。
+#      这张表告诉转换器：找不到原始字体时用什么替代。
+#
+# 格式：
+#   原始字体名:
+#     preferred: 首选替代字体（尽量接近原始外观）
+#     fallback:  兜底字体（保证至少能显示，不报错）
+#     bold:      是否强制加粗（某些字体用不同字体名表示粗体）
+#     italic:    是否强制斜体
+#
+# 注意：preferred 和 fallback 的区别是：
+#   先检查本机是否安装了 preferred，安装了就用 preferred；
+#   否则用 fallback（fallback 是系统自带字体，一定能显示）。
+# ======================================================================
+
+mappings:
+  # ---- 微软中文字体（Windows 自带，macOS 需安装 Office 才有）----
+  MicrosoftYaHei:
+    preferred: "Microsoft YaHei"
+    fallback: "PingFang SC"
+  MicrosoftYaHei-Bold:
+    preferred: "Microsoft YaHei"
+    fallback: "PingFang SC"
+    bold: true
+  "Microsoft YaHei":
+    preferred: "Microsoft YaHei"
+    fallback: "PingFang SC"
+  "Microsoft YaHei Bold":
+    preferred: "Microsoft YaHei"
+    fallback: "PingFang SC"
+    bold: true
+
+  # ---- 宋体 ----
+  SimSun:
+    preferred: "SimSun"
+    fallback: "STSong"
+  NSimSun:
+    preferred: "NSimSun"
+    fallback: "STSong"
+  SimSun-ExtB:
+    preferred: "SimSun-ExtB"
+    fallback: "STSong"
+
+  # ---- 黑体 ----
+  SimHei:
+    preferred: "SimHei"
+    fallback: "PingFang SC"
+
+  # ---- 仿宋 ----
+  FangSong:
+    preferred: "FangSong"
+    fallback: "STFangsong"
+  FangSong_GB2312:
+    preferred: "FangSong"
+    fallback: "STFangsong"
+
+  # ---- 楷体 ----
+  KaiTi:
+    preferred: "KaiTi"
+    fallback: "STKaiti"
+  KaiTi_GB2312:
+    preferred: "KaiTi"
+    fallback: "STKaiti"
+
+  # ---- Arial 系列 ----
+  ArialMT:
+    preferred: "Arial"
+    fallback: "Helvetica Neue"
+  Arial:
+    preferred: "Arial"
+    fallback: "Helvetica Neue"
+  Arial-BoldMT:
+    preferred: "Arial"
+    fallback: "Helvetica Neue"
+    bold: true
+  Arial-ItalicMT:
+    preferred: "Arial"
+    fallback: "Helvetica Neue"
+    italic: true
+  Arial-BoldItalicMT:
+    preferred: "Arial"
+    fallback: "Helvetica Neue"
+    bold: true
+    italic: true
+
+  # ---- Times New Roman ----
+  "Times New Roman":
+    preferred: "Times New Roman"
+    fallback: "Times"
+  TimesNewRomanPSMT:
+    preferred: "Times New Roman"
+    fallback: "Times"
+  TimesNewRomanPS-BoldMT:
+    preferred: "Times New Roman"
+    fallback: "Times"
+    bold: true
+
+  # ---- 符号字体（尽量保留原名，内容无法替代）----
+  Wingdings-Regular:
+    preferred: "Wingdings"
+    fallback: "Wingdings"      # 无等价替代，保留原名
+  Wingdings:
+    preferred: "Wingdings"
+    fallback: "Wingdings"
+  Symbol:
+    preferred: "Symbol"
+    fallback: "Symbol"
+
+  # ---- Poppins（常见英文简历字体，macOS 一般需要安装）----
+  Poppins:
+    preferred: "Poppins"
+    fallback: "Helvetica Neue"
+  "Poppins Medium":
+    preferred: "Poppins"
+    fallback: "Helvetica Neue"
+    bold: true
+  Poppins-Bold:
+    preferred: "Poppins"
+    fallback: "Helvetica Neue"
+    bold: true
+  Poppins-Light:
+    preferred: "Poppins"
+    fallback: "Helvetica Neue"
+  Poppins-Italic:
+    preferred: "Poppins"
+    fallback: "Helvetica Neue"
+    italic: true
+
+  # ---- Calibri（Word 默认字体）----
+  Calibri:
+    preferred: "Calibri"
+    fallback: "Helvetica Neue"
+  Calibri-Bold:
+    preferred: "Calibri"
+    fallback: "Helvetica Neue"
+    bold: true
+  Calibri-Italic:
+    preferred: "Calibri"
+    fallback: "Helvetica Neue"
+    italic: true
+
+  # ---- Helvetica ----
+  Helvetica:
+    preferred: "Helvetica"
+    fallback: "Helvetica Neue"
+  Helvetica-Bold:
+    preferred: "Helvetica"
+    fallback: "Helvetica Neue"
+    bold: true
+
+# ---- 兜底字体（当字体名完全无法识别时使用）----
+default_sans_fallback: "Helvetica Neue"     # 无衬线（西文）
+default_serif_fallback: "Times New Roman"   # 衬线（西文）
+default_mono_fallback: "Courier New"        # 等宽
+default_cjk_fallback: "PingFang SC"         # 中日韩文字
