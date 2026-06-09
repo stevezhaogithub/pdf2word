@@ -151,6 +151,149 @@ mappings:
     fallback: "Helvetica Neue"
     bold: true
 
+  # ---- Open Sans（常见英文简历字体）----
+  "Open Sans":
+    preferred: "Open Sans"
+    fallback: "Helvetica Neue"
+  "Open Sans Bold":
+    preferred: "Open Sans"
+    fallback: "Helvetica Neue"
+    bold: true
+  "OpenSans-Regular":
+    preferred: "Open Sans"
+    fallback: "Helvetica Neue"
+  "OpenSans-Bold":
+    preferred: "Open Sans"
+    fallback: "Helvetica Neue"
+    bold: true
+  "OpenSans-Light":
+    preferred: "Open Sans"
+    fallback: "Helvetica Neue"
+  "OpenSans-Italic":
+    preferred: "Open Sans"
+    fallback: "Helvetica Neue"
+    italic: true
+
+  # ---- Lato（常见现代英文字体）----
+  Lato:
+    preferred: "Lato"
+    fallback: "Helvetica Neue"
+  "Lato Bold":
+    preferred: "Lato"
+    fallback: "Helvetica Neue"
+    bold: true
+  "Lato-Bold":
+    preferred: "Lato"
+    fallback: "Helvetica Neue"
+    bold: true
+  "Lato-Light":
+    preferred: "Lato"
+    fallback: "Helvetica Neue"
+  "Lato-Italic":
+    preferred: "Lato"
+    fallback: "Helvetica Neue"
+    italic: true
+
+  # ---- Roboto（Google 无衬线体，Android/Web 常用）----
+  Roboto:
+    preferred: "Roboto"
+    fallback: "Helvetica Neue"
+  "Roboto-Bold":
+    preferred: "Roboto"
+    fallback: "Helvetica Neue"
+    bold: true
+  "Roboto-Light":
+    preferred: "Roboto"
+    fallback: "Helvetica Neue"
+  "Roboto-Italic":
+    preferred: "Roboto"
+    fallback: "Helvetica Neue"
+    italic: true
+  "Roboto-Medium":
+    preferred: "Roboto"
+    fallback: "Helvetica Neue"
+    bold: true
+
+  # ---- Georgia / Garamond（衬线字体，用于正式简历）----
+  Georgia:
+    preferred: "Georgia"
+    fallback: "Times New Roman"
+  "Georgia-Bold":
+    preferred: "Georgia"
+    fallback: "Times New Roman"
+    bold: true
+  Garamond:
+    preferred: "Garamond"
+    fallback: "Times New Roman"
+  "EBGaramond-Regular":
+    preferred: "Garamond"
+    fallback: "Times New Roman"
+
+  # ---- Montserrat（流行的无衬线展示字体）----
+  Montserrat:
+    preferred: "Montserrat"
+    fallback: "Helvetica Neue"
+  "Montserrat-Bold":
+    preferred: "Montserrat"
+    fallback: "Helvetica Neue"
+    bold: true
+  "Montserrat-Light":
+    preferred: "Montserrat"
+    fallback: "Helvetica Neue"
+  "Montserrat-Medium":
+    preferred: "Montserrat"
+    fallback: "Helvetica Neue"
+    bold: true
+
+  # ---- Source Sans / Source Han（Adobe 出品的多语言字体）----
+  "Source Sans Pro":
+    preferred: "Source Sans Pro"
+    fallback: "Helvetica Neue"
+  "SourceSansPro-Regular":
+    preferred: "Source Sans Pro"
+    fallback: "Helvetica Neue"
+  "SourceSansPro-Bold":
+    preferred: "Source Sans Pro"
+    fallback: "Helvetica Neue"
+    bold: true
+  "Source Han Sans CN":
+    preferred: "Source Han Sans CN"
+    fallback: "PingFang SC"
+  "Source Han Sans SC":
+    preferred: "Source Han Sans SC"
+    fallback: "PingFang SC"
+
+  # ---- Courier New / Courier（等宽代码字体）----
+  "Courier New":
+    preferred: "Courier New"
+    fallback: "Courier"
+  CourierNewPSMT:
+    preferred: "Courier New"
+    fallback: "Courier"
+  "Courier New Bold":
+    preferred: "Courier New"
+    fallback: "Courier"
+    bold: true
+
+  # ---- 苹方（macOS / iOS 系统中文字体）----
+  "PingFang SC":
+    preferred: "PingFang SC"
+    fallback: "PingFang SC"
+  "PingFang TC":
+    preferred: "PingFang TC"
+    fallback: "PingFang SC"
+  "PingFang HK":
+    preferred: "PingFang HK"
+    fallback: "PingFang SC"
+
+  # ---- 思源黑体 / 思源宋体 ----
+  "Noto Sans CJK SC":
+    preferred: "Noto Sans CJK SC"
+    fallback: "PingFang SC"
+  "Noto Serif CJK SC":
+    preferred: "Noto Serif CJK SC"
+    fallback: "STSong"
+
 # ---- 兜底字体（当字体名完全无法识别时使用）----
 default_sans_fallback: "Helvetica Neue"     # 无衬线（西文）
 default_serif_fallback: "Times New Roman"   # 衬线（西文）

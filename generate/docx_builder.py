@@ -315,13 +315,32 @@ class DocxBuilder:
             if block.align:
                 para.alignment = map_alignment(block.align)
 
+            # 段前/段后间距
             if block.space_after_pt is not None:
                 para.paragraph_format.space_after = Pt(block.space_after_pt)
-            para.paragraph_format.space_before = Pt(0)
+            para.paragraph_format.space_before = Pt(block.space_before_pt or 0)
+
+            # 行间距（固定值，单位磅）；None 表示保持 Word 默认单倍行距
+            if block.line_spacing_pt is not None:
+                from docx.enum.text import WD_LINE_SPACING
+                para.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+                para.paragraph_format.line_spacing = Pt(block.line_spacing_pt)
+
+            # 左缩进（用于列表条目的悬挂缩进等场景）
+            if block.left_indent_pt:
+                para.paragraph_format.left_indent = Pt(block.left_indent_pt)
+
+            # 右缩进
+            if block.right_indent_pt:
+                para.paragraph_format.right_indent = Pt(block.right_indent_pt)
 
             # 段落背景色（对于 PDF 来源的章节标题背景条）
             if block.shading and block.shading.fill:
                 self._apply_paragraph_shading(para, block.shading.fill)
+
+            # 段落边框（顶部/底部分割线，如 PDF 中的装饰线）
+            if block.border_top or block.border_bottom:
+                self._apply_paragraph_border(para, block.border_top, block.border_bottom)
 
             for ir_run in line.runs:
                 docx_run = para.add_run(ir_run.text)
@@ -365,3 +384,49 @@ class DocxBuilder:
         shd.set(qn("w:val"), "clear")
         shd.set(qn("w:color"), "auto")
         shd.set(qn("w:fill"), fill_val)
+
+    def _apply_paragraph_border(self, para, border_top, border_bottom) -> None:
+        """
+        通过 OpenXML 注入为段落添加顶部/底部边框（用于模拟分割线）。
+
+        段落边框 XML 结构示例：
+            <w:pPr>
+              <w:pBdr>
+                <w:top    w:val="single" w:sz="4" w:space="1" w:color="4472C4"/>
+                <w:bottom w:val="single" w:sz="4" w:space="1" w:color="4472C4"/>
+              </w:pBdr>
+            </w:pPr>
+
+        w:sz 单位是 1/8 磅，所以 0.5pt 对应 w:sz="4"。
+        w:space 是边框与文字的间距（磅）。
+        """
+        from core.model import Border
+
+        p_elem = para._element
+        pPr = p_elem.find(qn("w:pPr"))
+        if pPr is None:
+            pPr = etree.SubElement(p_elem, qn("w:pPr"))
+            p_elem.insert(0, pPr)
+
+        # 删除已有的 pBdr，重新创建（避免重复）
+        existing_pBdr = pPr.find(qn("w:pBdr"))
+        if existing_pBdr is not None:
+            pPr.remove(existing_pBdr)
+
+        pBdr = etree.SubElement(pPr, qn("w:pBdr"))
+
+        def _add_border_side(tag: str, border: Border) -> None:
+            """辅助函数：把一个 Border 对象转成 XML 属性写入 <w:pBdr>"""
+            b_elem = etree.SubElement(pBdr, qn(f"w:{tag}"))
+            b_elem.set(qn("w:val"), border.style)
+            # sz 单位是 1/8 磅，width_pt × 8 转换
+            sz = max(1, int(round(border.width_pt * 8)))
+            b_elem.set(qn("w:sz"), str(sz))
+            space = max(0, int(round(border.space_pt)))
+            b_elem.set(qn("w:space"), str(space))
+            b_elem.set(qn("w:color"), hex_to_openxml_color(border.color))
+
+        if border_top:
+            _add_border_side("top", border_top)
+        if border_bottom:
+            _add_border_side("bottom", border_bottom)

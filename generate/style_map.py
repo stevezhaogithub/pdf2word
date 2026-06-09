@@ -156,3 +156,11 @@ def apply_run_style(docx_run, style: RunStyle) -> None:
     # 斜体
     if style.italic is not None:
         font.italic = style.italic
+
+    # 下划线：简历中超链接、姓名强调等场景会用到
+    if style.underline:
+        font.underline = True
+
+    # 删除线（简历中较少用，但 IR 模型支持，一并处理）
+    if style.strike:
+        font.strike = True
