@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
+import tempfile
 
 import fitz  # PyMuPDF，import 名是 fitz
 
@@ -133,8 +134,15 @@ class PDFParser(InputParser):
         if total_chars < self.MIN_CHARS_FOR_DIGITAL:
             print(
                 f"[警告] 检测到的文字字符数（{total_chars}）较少，"
-                f"该 PDF 可能是扫描件。扫描件请使用图片解析路径（Phase 2）。"
+                f"该 PDF 可能是扫描件。将自动切换到 OCR 分支进行解析。"
             )
+            scanned_ir = self._parse_scanned_pdf(
+                doc=doc,
+                source_path=path,
+                page_count=page_count,
+            )
+            doc.close()
+            return scanned_ir
 
         # ---- 步骤3：计算文字内容的边界框（用于推算页边距）----
         content_bbox = compute_content_bbox(text_data.get("blocks", []))
@@ -159,6 +167,59 @@ class PDFParser(InputParser):
             sections=sections,
             decorations=decorations,
         )
+
+    def _parse_scanned_pdf(
+        self,
+        doc: fitz.Document,
+        source_path: str,
+        page_count: int,
+    ) -> IRDocument:
+        """
+        扫描型 PDF 的兜底解析分支：先把 PDF 页面渲染成图片，再复用 ImageParser 的 OCR 流程。
+
+        设计原因（为什么这样做）：
+            1. 数字 PDF 与扫描 PDF 的本质不同：扫描件没有可直接提取的文本向量层
+            2. ImageParser 已经实现了 OCR、坐标换算、列检测和颜色采样逻辑
+            3. 复用现有模块比在 PDFParser 里重复实现 OCR 流程更符合开闭原则
+
+        实现步骤：
+            - 用 PyMuPDF 把第一页渲染为高 DPI PNG（默认 300dpi）
+            - 调用 ImageParser.parse() 获取 OCR 版 IR
+            - 将元数据来源修正回原始 PDF 路径与类型（source_type='pdf'）
+        """
+        from inputs.image_parser import ImageParser
+
+        page = doc[0]
+        target_dpi = float(max(self.config.image.target_dpi_for_upscale, 150))
+        zoom = target_dpi / 72.0  # PDF 的逻辑基准是 72dpi
+
+        # 渲染成高分辨率位图，提升 OCR 准确率
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+
+        tmp_png_path = ""
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+            tmp_png_path = tmp.name
+
+        try:
+            pix.save(tmp_png_path)
+
+            # 复用 ImageParser（OCR + 颜色采样 + 列检测）
+            image_parser = ImageParser(config=self.config)
+            ir_doc = image_parser.parse(tmp_png_path)
+        finally:
+            # 临时文件必须清理，避免污染工作目录
+            tmp_path_obj = Path(tmp_png_path)
+            if tmp_path_obj.exists():
+                tmp_path_obj.unlink()
+
+        # 将来源信息恢复为原始 PDF，避免后续报告误判为 image 输入
+        ir_doc.meta.source = source_path
+        ir_doc.meta.source_type = "pdf"
+        ir_doc.meta.page_count = page_count
+        ir_doc.meta.page_size_pt = [page.rect.width, page.rect.height]
+        ir_doc.meta.dpi = target_dpi
+
+        return ir_doc
 
     # ================================================================
     # 内部辅助方法（方法名以 _ 开头表示"仅内部使用"）

@@ -42,7 +42,7 @@ from pptx.util import Pt as PptxPt  # pptx.util.Pt 与 docx.shared.Pt 同名，�
 
 from core.model import (
     IRDocument, DocumentMeta, Section, Column, Block,
-    Line, Run, RunStyle, Shading,
+    Line, Run, RunStyle, Shading, Decoration,
 )
 from core.config import AppConfig, get_config
 from analysis.font import normalize_font_name, snap_font_size, is_bold_font_name
@@ -121,6 +121,7 @@ class PPTXParser(InputParser):
 
         # ---- 步骤2：分离背景填充形状和文字形状 ----
         fill_shapes = [s for s in flat_shapes if s["kind"] == "fill"]
+        line_shapes = [s for s in flat_shapes if s["kind"] == "line"]
         text_shapes = [s for s in flat_shapes if s["kind"] == "text" and s["paragraphs"]]
 
         # ---- 步骤3：查找侧栏背景（全高度、部分宽度、有填充色的矩形）----
@@ -140,6 +141,16 @@ class PPTXParser(InputParser):
             slide_w_pt=slide_w_pt,
         )
 
+        # ---- 步骤6：提取装饰元素（分割线/小色块）----
+        decorations = self._build_decorations(
+            fill_shapes=fill_shapes,
+            line_shapes=line_shapes,
+            sidebar_info=sidebar_info,
+            header_fills=header_fills,
+            slide_w_pt=slide_w_pt,
+            slide_h_pt=slide_h_pt,
+        )
+
         return IRDocument(
             meta=DocumentMeta(
                 source=path,
@@ -149,7 +160,7 @@ class PPTXParser(InputParser):
                 content_bbox_pt=None,  # PPTX 无页边距概念，边距由 docx_builder 默认设置
             ),
             sections=sections,
-            decorations=[],
+            decorations=decorations,
         )
 
     # ================================================================
@@ -235,6 +246,20 @@ class PPTXParser(InputParser):
                             "height": height_pt,
                             "color": fill_color,
                         })
+                    else:
+                        # 没有填充色时，再尝试提取线条信息（用于分割线装饰）
+                        line_info = self._get_shape_line_info(shape)
+                        if line_info:
+                            result.append({
+                                "kind": "line",
+                                "left": left_pt,
+                                "top": top_pt,
+                                "width": width_pt,
+                                "height": height_pt,
+                                "color": line_info["color"],
+                                "line_width_pt": line_info["line_width_pt"],
+                                "orientation": line_info["orientation"],
+                            })
 
             except Exception as e:
                 # 跳过无法处理的形状，不中断整个解析
@@ -377,6 +402,44 @@ class PPTXParser(InputParser):
             pass
         return None
 
+    def _get_shape_line_info(self, shape) -> Optional[Dict[str, Any]]:
+        """
+        获取形状的描边线信息（颜色/线宽/方向）。
+
+        为什么要提取线条：
+            很多简历模板中的分割线没有填充色，只有 line（描边），
+            如果只解析 fill 会遗漏这类视觉结构。
+        """
+        try:
+            line = shape.line
+            if not line:
+                return None
+
+            # 描边颜色：优先读取 line.color.rgb
+            line_color = None
+            if line.color and line.color.type:
+                line_color = "#" + str(line.color.rgb)
+            if not line_color:
+                return None
+
+            # 线宽（EMU → pt），没有就给一个保守默认值
+            line_width_pt = 0.5
+            if line.width:
+                line_width_pt = max(float(line.width) * EMU_TO_PT, 0.25)
+
+            # 粗略判断方向（用于后续生成 hline / vline）
+            width_pt = (shape.width or 0) * EMU_TO_PT
+            height_pt = (shape.height or 0) * EMU_TO_PT
+            orientation = "hline" if width_pt >= height_pt else "vline"
+
+            return {
+                "color": line_color,
+                "line_width_pt": line_width_pt,
+                "orientation": orientation,
+            }
+        except Exception:
+            return None
+
     # ================================================================
     # 版面检测
     # ================================================================
@@ -442,6 +505,98 @@ class PPTXParser(InputParser):
                 result.append(s)
 
         return result
+
+    def _is_same_shape(self, a: Dict[str, Any], b: Dict[str, Any], tol: float = 2.0) -> bool:
+        """
+        判断两个形状是否可视为同一个矩形（用于从装饰列表中排除侧栏/页眉主背景）。
+
+        使用容差比较是因为 PPTX 坐标常有浮点误差。
+        """
+        return (
+            abs(a.get("left", 0) - b.get("left", 0)) <= tol
+            and abs(a.get("top", 0) - b.get("top", 0)) <= tol
+            and abs(a.get("width", 0) - b.get("width", 0)) <= tol
+            and abs(a.get("height", 0) - b.get("height", 0)) <= tol
+        )
+
+    def _build_decorations(
+        self,
+        fill_shapes: List[Dict[str, Any]],
+        line_shapes: List[Dict[str, Any]],
+        sidebar_info: Optional[Dict[str, Any]],
+        header_fills: List[Dict[str, Any]],
+        slide_w_pt: float,
+        slide_h_pt: float,
+    ) -> List[Decoration]:
+        """
+        将 PPTX 形状转换为 IR 装饰元素（Decoration）。
+
+        策略说明：
+            1. 侧栏和页眉大色块已用于布局/底纹，不再重复作为 decoration
+            2. 小色块（通常是图标底）保留为 rect decoration
+            3. 细长线条保留为 hline / vline decoration
+        """
+        decorations: List[Decoration] = []
+
+        def _is_layout_background(shape: Dict[str, Any]) -> bool:
+            # 排除侧栏背景矩形
+            if sidebar_info and self._is_same_shape(shape, sidebar_info):
+                return True
+            # 排除页眉横幅主背景
+            for h in header_fills:
+                if self._is_same_shape(shape, h):
+                    return True
+            return False
+
+        # 1) 处理填充矩形
+        for s in fill_shapes:
+            if _is_layout_background(s):
+                continue
+
+            width_pt = float(s.get("width", 0))
+            height_pt = float(s.get("height", 0))
+            rect = [
+                float(s.get("left", 0)),
+                float(s.get("top", 0)),
+                float(s.get("left", 0) + width_pt),
+                float(s.get("top", 0) + height_pt),
+            ]
+            color = s.get("color")
+
+            # 超大背景块通常是版式底图，避免转换成无意义装饰
+            area_ratio = (width_pt * height_pt) / (slide_w_pt * slide_h_pt) if slide_w_pt * slide_h_pt else 0
+            if area_ratio > 0.20:
+                continue
+
+            # 细长矩形当作线条
+            if height_pt <= 2.0 and width_pt >= 8.0:
+                decorations.append(Decoration(kind="hline", rect_pt=rect, color=color))
+                continue
+            if width_pt <= 2.0 and height_pt >= 8.0:
+                decorations.append(Decoration(kind="vline", rect_pt=rect, color=color))
+                continue
+
+            # 小尺寸矩形（通常是图标背景/装饰块）保留
+            if width_pt <= 40.0 and height_pt <= 40.0:
+                decorations.append(Decoration(kind="rect", rect_pt=rect, fill=color))
+
+        # 2) 处理线条形状
+        for s in line_shapes:
+            width_pt = float(s.get("width", 0))
+            height_pt = float(s.get("height", 0))
+            rect = [
+                float(s.get("left", 0)),
+                float(s.get("top", 0)),
+                float(s.get("left", 0) + width_pt),
+                float(s.get("top", 0) + height_pt),
+            ]
+            kind = s.get("orientation", "hline")
+            color = s.get("color")
+            if kind not in ("hline", "vline"):
+                kind = "hline"
+            decorations.append(Decoration(kind=kind, rect_pt=rect, color=color))
+
+        return decorations
 
     def _find_column_separator(
         self,

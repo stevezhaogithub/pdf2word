@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+ "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- 关闭沙盒，保持桌面应用对本地文件读写能力 -->
+    <key>com.apple.security.app-sandbox</key>
+    <false/>
+
+    <!-- 允许用户选择并读写本地文件（通过文件对话框/拖拽） -->
+    <key>com.apple.security.files.user-selected.read-write</key>
+    <true/>
+</dict>
+</plist>
+

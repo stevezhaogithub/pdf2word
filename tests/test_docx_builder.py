@@ -23,7 +23,7 @@ from docx.shared import Pt
 
 from core.model import (
     IRDocument, DocumentMeta, Section, Column, Block, Line, Run,
-    RunStyle, Shading, Border,
+    RunStyle, Shading, Border, Decoration,
 )
 from generate.docx_builder import DocxBuilder
 
@@ -340,3 +340,35 @@ class TestDocxBuilderLineSpacingAndIndent:
         assert pBdr is not None, "段落没有 pBdr 边框设置"
         bottom = pBdr.find(qn("w:bottom"))
         assert bottom is not None, "段落没有底部边框（<w:bottom>）"
+
+
+class TestDocxBuilderDecorations:
+    """装饰元素（Decoration）写入测试"""
+
+    def test_hline_decoration_writes_border_paragraph(self, output_dir):
+        """
+        当 IR 中存在 hline decoration 时，输出文档应新增带段落边框的装饰段落。
+        """
+        from docx.oxml.ns import qn
+
+        ir = make_simple_ir("正文内容")
+        ir.decorations = [
+            Decoration(kind="hline", rect_pt=[20.0, 100.0, 200.0, 101.0], color="#4472C4")
+        ]
+        out_path = str(output_dir / "deco_hline.docx")
+        DocxBuilder().build(ir, out_path)
+
+        doc = DocxDocument(out_path)
+        has_border_para = False
+        for para in doc.paragraphs:
+            pPr = para._element.find(qn("w:pPr"))
+            if pPr is None:
+                continue
+            pBdr = pPr.find(qn("w:pBdr"))
+            if pBdr is None:
+                continue
+            bottom = pBdr.find(qn("w:bottom"))
+            if bottom is not None:
+                has_border_para = True
+                break
+        assert has_border_para, "未写入装饰线段落（缺少 w:pBdr/w:bottom）"

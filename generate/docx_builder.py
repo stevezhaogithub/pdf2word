@@ -38,7 +38,7 @@ from docx import Document
 from docx.shared import Cm, Pt
 from docx.oxml.ns import qn
 
-from core.model import IRDocument, Section, Column, Block, Line, Run
+from core.model import IRDocument, Section, Column, Block, Decoration, Border
 from core.config import AppConfig, get_config
 from generate.style_map import (
     hex_to_openxml_color, map_alignment, apply_run_style,
@@ -89,6 +89,10 @@ class DocxBuilder:
 
         for section in ir_doc.sections:
             self._write_section(doc, section)
+
+        # 追加装饰元素（分割线/小色块）
+        # 说明：装饰优先级低于文字编辑性，所以放在正文之后追加，避免破坏主排版。
+        self._write_decorations(doc, ir_doc.decorations)
 
         doc.save(str(output_path))
         return str(output_path)
@@ -350,6 +354,89 @@ class DocxBuilder:
     # ================================================================
     # OpenXML 注入：段落底纹
     # ================================================================
+
+    def _write_decorations(self, doc: Document, decorations: List[Decoration]) -> None:
+        """
+        将 IR 装饰元素写入 Word 文档。
+
+        配置策略（config.icon_strategy）：
+            - ignore: 完全忽略装饰
+            - unicode_map: 用可编辑字符近似图标（小方块）
+            - rasterize: 用线框/底纹段落近似装饰图形（当前默认）
+
+        设计取舍：
+            1. 装饰不是核心编辑内容，优先保证正文结构稳定
+            2. Word 对绝对定位图形支持复杂，当前版本用"段落视觉近似"保证跨版本稳定
+        """
+        if not decorations:
+            return
+        if self.config.icon_strategy == "ignore":
+            return
+
+        # 按页面位置排序，保证输出顺序与原视觉从上到下一致
+        ordered = sorted(decorations, key=lambda d: (d.rect_pt[1], d.rect_pt[0]))
+
+        for deco in ordered:
+            color = deco.color or deco.fill or "#999999"
+            x0, y0, x1, y1 = deco.rect_pt
+            width_pt = max(0.0, x1 - x0)
+            height_pt = max(0.0, y1 - y0)
+
+            # hline / underline / vline：转成段落边框（最稳定）
+            if deco.kind in ("hline", "underline", "vline"):
+                # 排除过短噪点线条，避免污染正文
+                if width_pt < 6.0 and height_pt < 6.0:
+                    continue
+
+                para = doc.add_paragraph()
+                para.add_run(" ")  # 保证段落存在可渲染内容
+                para.paragraph_format.space_before = Pt(0)
+                para.paragraph_format.space_after = Pt(1.0)
+
+                border = Border(
+                    style="single",
+                    color=color,
+                    width_pt=self._estimate_deco_line_width(height_pt, width_pt),
+                    space_pt=0.0,
+                )
+                self._apply_paragraph_border(para, None, border)
+                continue
+
+            # rect：按策略做不同近似
+            if deco.kind == "rect":
+                # 超大矩形通常是版式背景，不在装饰层重复绘制
+                if width_pt * height_pt > 4000:
+                    continue
+
+                para = doc.add_paragraph()
+                para.paragraph_format.space_before = Pt(0)
+                para.paragraph_format.space_after = Pt(1.0)
+
+                if self.config.icon_strategy == "unicode_map":
+                    # 可编辑字符近似（适合强调“可改字”而非视觉完全一致）
+                    para.add_run("■")
+                else:
+                    # rasterize 策略：小块底纹 + 细边框模拟图标底色
+                    para.add_run(" ")
+                    self._apply_paragraph_shading(para, color)
+                    border = Border(style="single", color=color, width_pt=0.5, space_pt=0.0)
+                    self._apply_paragraph_border(para, border, border)
+
+    def _estimate_deco_line_width(self, height_pt: float, width_pt: float) -> float:
+        """
+        根据装饰矩形尺寸估算线宽（pt）。
+
+        规则：
+            - 横线优先看高度
+            - 竖线优先看宽度
+            - 限制在 [0.5, 2.0]，避免过粗或不可见
+        """
+        # 横线通常 height 更小，竖线通常 width 更小
+        if width_pt >= height_pt:
+            base = height_pt if height_pt > 0 else 0.8
+        else:
+            base = width_pt if width_pt > 0 else 0.8
+        return min(2.0, max(0.5, base))
 
     def _apply_paragraph_shading(self, para, hex_fill: str) -> None:
         """

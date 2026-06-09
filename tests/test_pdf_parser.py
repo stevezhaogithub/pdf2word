@@ -20,7 +20,7 @@ import pytest
 import inputs.pdf_parser  # noqa: F401
 
 from inputs.base import get_parser
-from core.model import IRDocument
+from core.model import IRDocument, DocumentMeta
 
 
 class TestPDFParserBasic:
@@ -178,3 +178,41 @@ class TestPDFParserMultipleSamples:
             ir = parser.parse(path)
             assert ir is not None
             assert len(ir.sections) >= 1, f"{path} 解析后没有 Section"
+
+
+class TestPDFParserScannedFallback:
+    """扫描 PDF 自动 OCR 分支测试"""
+
+    def test_switch_to_ocr_branch_when_text_too_few(self, pdf_zh1, monkeypatch):
+        """
+        当页面可提取字符数低于阈值时，应自动走扫描 OCR 分支。
+
+        这里通过把阈值临时调得非常高，强制触发该分支，
+        再用 monkeypatch 监控 _parse_scanned_pdf 是否被调用。
+        """
+        parser = get_parser(pdf_zh1)
+        assert parser is not None
+
+        # 强制触发“字符数不足 → 扫描分支”逻辑
+        monkeypatch.setattr(parser, "MIN_CHARS_FOR_DIGITAL", 10**9, raising=False)
+
+        called = {"ok": False}
+
+        def fake_scanned_parse(self, doc, source_path, page_count):
+            called["ok"] = True
+            return IRDocument(
+                meta=DocumentMeta(
+                    source=source_path,
+                    page_size_pt=[595.0, 842.0],
+                    page_count=page_count,
+                    source_type="pdf",
+                ),
+                sections=[],
+                decorations=[],
+            )
+
+        monkeypatch.setattr(parser.__class__, "_parse_scanned_pdf", fake_scanned_parse)
+
+        ir = parser.parse(pdf_zh1)
+        assert called["ok"], "未触发扫描 PDF OCR 分支"
+        assert ir.meta.source_type == "pdf"

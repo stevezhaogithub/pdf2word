@@ -154,3 +154,12 @@ class TestPPTXParserStyle:
             for line in blk.lines
         )
         assert total_runs > 0, "Professional CV 解析后没有文字内容"
+
+    def test_decorations_extracted(self, pptx_cv2):
+        """
+        专业模板中存在装饰小色块，解析后应得到 decorations。
+        这是 Phase 3 装饰元素支持的回归测试。
+        """
+        ir = get_parser(pptx_cv2).parse(pptx_cv2)
+        assert isinstance(ir.decorations, list)
+        assert len(ir.decorations) >= 1, "未提取到任何装饰元素（decorations）"
