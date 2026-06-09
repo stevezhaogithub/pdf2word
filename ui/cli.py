@@ -38,6 +38,7 @@ from pathlib import Path
 # 注意：必须在 get_parser() 调用之前导入，否则注册表里没有对应的解析器
 import inputs.pdf_parser   # noqa: F401  ← 导入即注册 PDF 解析器
 import inputs.pptx_parser  # noqa: F401  ← 导入即注册 PPTX 解析器
+import inputs.image_parser  # noqa: F401  ← 导入即注册图片解析器（PNG/JPG等）
 
 from inputs.base import get_parser, list_supported_formats
 from generate.docx_builder import DocxBuilder
